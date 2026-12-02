@@ -1,202 +1,185 @@
-- **WORK IN PROGRES**
-- running this script might break your system.
-- written in pure bash, works only **(Armbian, Debian, DietPi, Raspian) Bookworm** dist.
+[English](README.md) | [한국어](README.ko.md)
 
-## JANGBI(Device)
+# JANGBI
 
-Jangbi is a comprehensive security-focused network appliance framework designed as a poor man's Firewalla alternative. It combines iptables, dnsmasq, and various security tools on top of Armbian/DietPi/Debian to create a powerful network security device. The framework is part of the Dure ecosystem and provides enterprise-grade security features for home and small business networks.<br/>
-similar projects: [pi-hole](https://pi-hole.net/), [technitium](https://technitium.com/dns/), [adguardhome](https://github.com/AdguardTeam/AdGuardHome), [blocky](https://github.com/0xERR0R/blocky), [portmaster](https://github.com/safing/portmaster?tab=readme-ov-file)
+![Debian](https://img.shields.io/badge/Debian-D70A53?style=for-the-badge&logo=debian&logoColor=white)
+![Shell Script](https://img.shields.io/badge/shell_script-%23121011.svg?style=for-the-badge&logo=gnu-bash&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black)
+![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue?style=for-the-badge)
 
-<details markdown>
+> ⚠️ **WORK IN PROGRESS** — Running this script may break your system.
 
-<summary>Features</summary>
+JANGBI is a security-focused network appliance framework written in pure Bash — a poor man's [Firewalla](https://firewalla.com/) alternative. It runs on Debian mainline (forky / trixie / sid) and combines iptables, dnsmasq, minmon, auditd, AIDE, and other security tools into a plugin-driven system that turns commodity hardware into a hardened network device.
+
+**Similar projects**: [pi-hole](https://pi-hole.net/) · [technitium](https://technitium.com/dns/) · [AdGuardHome](https://github.com/AdguardTeam/AdGuardHome) · [blocky](https://github.com/0xERR0R/blocky) · [portmaster](https://github.com/safing/portmaster)
+
+---
 
 ## Features
 
-### Core Security Features
-- **OS Hardening**: Disable kernel modules, sysctl hardening, disable dangerous binaries
-- **Network Security**: Pre-configured iptables rules, port forwarding, MAC whitelisting
-- **Intrusion Detection**: AIDE (file integrity), auditd (system auditing)
-- **DNS Security**: DNS blocking with Dnsmasq, Dnscrypt-proxy support
-- **Traffic Analysis**: Network monitoring with darkstat, log analysis with Vector
-- **Access Control**: Port knocking with knockd, SSH hardening
+### OS Hardening
+- Kernel module disabling and sysctl hardening (following [Madaidan's guide](https://madaidans-insecurities.github.io/guides/linux-hardening.html))
+- Disable dangerous system binaries
+- File integrity monitoring via AIDE
+- System auditing via auditd
 
-### Supported Services
-- **Firewall**: iptables/nftables with advanced rules
-- **DNS/DHCP**: dnsmasq with ad-blocking capabilities  
-- **WiFi Access Point**: hostapd for wireless networking
-- **VPN/Proxy**: Tunnel(Hysteria, Omnip, Shoes, V2ray) for secure remote access
-- **Monitoring**: darkstat, auditd, AIDE, Vector, Redis
-- **Remote Access**: OpenSSH with security hardening
+### Network Security
+- iptables / nftables with advanced ruleset (anti-spoofing, invalid TCP flag drop, cast drop, MSS clamping)
+- MAC whitelisting and ARP table control via arptables
+- IP blocklist via ipset fed from public threat feeds
+- Port knocking via knockd
+- SSH hardening
 
-## Device Operating Modes
+### DNS & DHCP
+- DNS blocking with dnsmasq and Steven Black host list
+- DNSCrypt-proxy for encrypted upstream DNS
+- DHCP server with per-host options
 
-### 1. Gateway Mode (Traditional Router)
-Acts as a traditional NAT router with WAN-LAN separation:
-- DNS/DHCP/DNS blocking via dnsmasq
-- IP blocking via ipset and iptables
-- DNS blacklist filtering
-- NAT masquerading for LAN clients
+### Traffic Analysis
+- Network bandwidth monitoring via darkstat
+- CDN detection via cdn-lookup
+- Process monitoring via minmon
 
-### 2. Tunnel Only Mode (Proxy-Only)
-Secure proxy mode without NAT routing:
-- Clients connect only through tunnel proxy
-- No direct internet routing
-- Enhanced security through proxy filtering
-- DNS/DHCP without masquerading
+### Networking Services
+- Wi-Fi access point via hostapd
+- Random WAN MAC address rotation via macchanger
+- Network bandwidth reporting via wactws
 
-### 3. Client Mode
-Single interface mode for endpoint protection:
-- Host-based firewall rules
-- Local security hardening
-- Monitoring and intrusion detection
+---
+
+## Operating Modes
+
+### Gateway (Blacklist Mode)
+Traditional NAT router with WAN/LAN separation.
+
+| Component | Role |
+|---|---|
+| dnsmasq | DNS / DHCP / DNS blocking |
+| ipset + iptables | IP blocklist enforcement |
+| darkstat + cdn-lookup | CDN traffic identification |
+| dnscrypt-proxy | Encrypted upstream DNS |
+
+### Tunnel-Only (Whitelist Mode)
+No NAT routing. All client traffic must pass through a tunnel application.
+
+| Component | Role |
+|---|---|
+| dnsmasq | DNS / DHCP (no masquerade) |
+| iptables | Packet filtering |
+
+### Client
+Single-interface mode for endpoint protection — host-based firewall, local hardening, and monitoring only.
+
+---
 
 ## Prerequisites
 
-Before installing Jangbi-IT, ensure your system meets these requirements:
+| Requirement | Detail |
+|---|---|
+| OS | Debian forky / trixie / sid |
+| RAM | 1 GB minimum |
+| Storage | 8 GB minimum |
+| Network | At least one network interface |
+| Tools | `ipcalc-ng`, `git`, `patch` |
+| Access | root |
 
-- **Operating System**: (Armbian, Debian, DietPi, Raspian) Bookworm
-- **Hardware**: Minimum 1GB RAM, 8GB storage
-- **Network**: At least one network interface
-- **Tools**: `ipcalc-ng` package installed
-- **Access**: Root or sudo privileges
-
-#### Gateway Mode(Blacklist Mode)
-traditional nat gateway with iptables(nft).
-
-* dns/dhcp/dnsblock : dnsmasq
-* block ip : ipset -> iptables, darkstat -> cutcdn/cdncheck -> iptables, vector(sysdig) -> iptables
-* block dns : steven blacklist -> dnsmasq/dnscrypt-proxy
-* (todo) remote gateway management app : buha app
-
-#### Tunnel Only Mode(Whitelist Mode)
-without nat routing, client only connect to tunnel(hysteria, omnip, shoes, v2ray) to outside. no route. only through tunnel app.
-
-* dns/dhcp : dnsmasq(no masquerade)
-* block ip : iptables
-* block dns : dnsmasq
-* (todo) remote gateway management app : buha app
-
-</details>
-
-## Prerequisite
-- armbian/debian/dietpi compatible host with **bookworm** distribution
-- ipcalc-ng installed
+---
 
 ## Installation
-- on any **bookworm** distributions
 
 ```bash
-# install ipcalc-ng
-$ apt install -qy ipcalc-ng git
+# Install dependencies
+apt install -qy ipcalc-ng git patch
 
-# clone repository
-$ git clone https://github.com/dure-one/jangbi.git /opt/jangbi
+# Clone repository
+git clone https://github.com/dure-one/jangbi.git /opt/jangbi
+cd /opt/jangbi
 
-# copy .config.gateway.sample to .config file
-$ cp .config.gateway .config
+# Copy a sample config
+cp .config.gateway.sample .config   # for gateway mode
+# cp .config.client.sample .config  # for client mode
 
-# check interface name
-# consider which interface is for WAN, LAN, WLAN
-$ ip a
-1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
-    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
-    inet 127.0.0.1/8 scope host lo
-       valid_lft forever preferred_lft forever
-2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP group default qlen 1000
-    link/ether 00:00:00:00:00:00 brd ff:ff:ff:ff:ff:ff
-    inet 192.168.79.186/24 brd 192.168.79.255 scope global dynamic enx00e04c680686
-       valid_lft 37293sec preferred_lft 37293sec
-3: eth1: <BROADCAST,MULTICAST> mtu 1500 qdisc noop state DOWN group default qlen 1000
-    link/ether 00:00:00:00:00:00 brd ff:ff:ff:ff:ff:ff
-4: wlan0: <BROADCAST,MULTICAST> mtu 1500 qdisc noop state DOWN group default qlen 1000
-    link/ether 00:00:00:00:00:00 brd ff:ff:ff:ff:ff:ff
+# Identify your interfaces
+ip a
+# Assign WAN / LAN / WLAN interfaces and IPs in .config
+nano .config
 
-# edit settings, add interface name on WAN, LAN, WLAN
-$ nano .config
-# Example interface assignments for gateway mode:
-JB_WANINF=eth0      # WAN interface (internet connection)
-JB_WAN="dhcp"
-JB_LANINF=eth1      # LAN interface (local network)
-JB_LAN="192.168.79.1/24"
-JB_WLANINF=wlan0    # WLAN interface (WiFi AP)
-JB_WLAN="192.168.89.1/24"
-
-# run configurator
-$ ./init.sh
-
+# Run
+./init.sh
 ```
 
-<details markdown>
+### Key config variables
 
+```bash
+JB_WANINF=eth0            # WAN interface
+JB_WAN="dhcp"             # WAN IP — "dhcp" or CIDR e.g. 192.168.1.2/24
+JB_LANINF=eth1            # LAN interface (gateway mode)
+JB_LAN="192.168.79.1/24"
+JB_WLANINF=wlan0          # WLAN interface (optional)
+JB_WLAN="192.168.100.1/24"
+JB_ROLE="gateway"         # gateway | client | tunnelonly
+```
+
+---
+
+<details>
 <summary>Todos</summary>
 
 ## Todos
 
 ### Before Next Release
-- (done)Sets numerous hardening kernel arguments (Following [Madaidan's Hardening Guide](https://madaidans-insecurities.github.io/guides/linux-hardening.html)) details
-- (done)SSHd configuration with knockd
-- (done)Wifi AP mode tests
-- (done)dhcp client replace for systemd-networkd
-- (done)license listing
-- (done)time settings with script based ntp client
-- (done)dmz or twin ip(super dmz)
-- (done)keep process running & working : wstunnel hostapd dnsmasq anydnsdqy darkstat
-- (done)iptables : all occurence by modes cases
-- (done)Reduce the sudo timeout to 1 minute
-- change mac address(random) on wan interface - macchanger
-- (done)network monitoring(darkstat)
-- tcp syn flood https://superuser.com/a/1852992
-- (done)ip spoofing
-- (done)block incoming,outgoing icmp IPTABLES_DROP_ICMP
-- wol settings
-- (done)new dns client : anydnsdqy
-- (done)bugs on ifupdown network interfaces for WLAN, dnsmasq network for WLAN
+- WAN MAC randomisation on each boot (macchanger — plugin present, rotation interval config needed)
+- TCP SYN flood protection ([reference](https://superuser.com/a/1852992))
+- Wake-on-LAN settings
 
 ### Later
-- (feat)
-- qos speed limit by ip, mac, hostname
-- host search by mac address network tools
-- Stress Tests(iperf)
-- automatic wan interface selecting
-- smurf when icmp on
-- arp snooping no way https://superuser.com/questions/1532095/how-to-block-arp-spoofing-with-arptables
-- ddns settings - https://github.com/ddclient/ddclient
-- ip source static routing
-- Installing usbguard and providing ujust commands to automatically configure it
-- Automatic Functional Tests
-- totp to knockd integration(later yubikey/tokenkey integration)
-- change aide for malware hash check
-- multicast forward igmp
-- static routing table
-- vpn server settings
-- tcp, udp, icmp connection control timeout setting tcp syn, tcp estab,
-- config backup/ restore
-- lkrg & kernel patches or kernel-installer.sh integration
-- malware hash check online api https://hash.cymru.com/ https://www.team-cymru.com/mhr
-- option to disable gui logind and replace it to tty autologin and startx automatically and vlock
-- hiding sensitive information on confiuration logs.
-- pstrap https://github.com/shishouyuan/pstrap.git
-- dns over tor
-- dns over cloudflared
-- dns blacklist https://urlhaus.abuse.ch/api/#hostfile
-- (rsyslog)
-- syslog, auditd, aide, auth, dpkg, daemon, syslog, kern, cron, user, boot, dnsmasq, redis logs
-- remote log/debug log submit
-- (buha)
-- buha application(jangbi client) for android vpn, windows simplewall mgmt
-- windows setup builder on .github workflow. => buha
-- network connections status flag https://github.com/Lissy93/AdGuardian-Term/tree/main
-- system monitor data collect with rsyslog
-- link status connection monitoring tui
-- Basic Buha Application for installation of jangbi sdcard(eflasher, imgwrite)
-- replace wstunnel to v2fly, hysteria, cfal/shoes, neevek/omnip
-- hysteria server configurations with/without domain name?
-- last configs saved in /etc/jangbi
-- setup wizard to edit write .config file
+- QoS / speed limit by IP, MAC, hostname
+- Host search by MAC address
+- Stress tests (iperf)
+- Automatic WAN interface detection
+- Smurf attack mitigation when ICMP is on
+- ARP spoofing mitigation (arptables limitation documented [here](https://superuser.com/questions/1532095/how-to-block-arp-spoofing-with-arptables))
+- Dynamic DNS via [ddclient](https://github.com/ddclient/ddclient)
+- Policy-based / source IP static routing
+- usbguard integration
+- Automated functional tests
+- TOTP integration with knockd (later: YubiKey / tokenkey)
+- AIDE malware hash check mode
+- Multicast forwarding / IGMP proxy
+- VPN server configuration
+- TCP/UDP/ICMP connection timeout tuning (SYN, ESTAB)
+- Config backup and restore
+- LKRG / kernel hardening patch integration
+- Online malware hash lookup ([Team Cymru MHR](https://www.team-cymru.com/mhr))
+- Headless / TUI mode (disable logind, autologin tty, vlock)
+- Hide sensitive values in config log output
+- pstrap integration ([pstrap](https://github.com/shishouyuan/pstrap))
+- DNS-over-Tor
+- DNS-over-cloudflared
+- URLhaus DNS blocklist ([urlhaus.abuse.ch](https://urlhaus.abuse.ch/api/#hostfile))
+- Structured log pipeline: rsyslog → syslog / auditd / aide / auth / dpkg / dnsmasq / redis
+- Remote log and debug submission
+- Buha Android/Windows client application
+- Windows setup builder (GitHub Actions → buha)
+- Network connection status TUI ([reference](https://github.com/Lissy93/AdGuardian-Term/tree/main))
+- System metrics collection with rsyslog
+- Link status monitoring TUI
+- Buha SD card flash helper (eflasher / imgwrite)
+- Hysteria server configuration (with/without domain)
+- Persist last applied config to `/etc/jangbi`
+- Interactive setup wizard for `.config`
+- Configuration manager rewrite in Rust
+- Pre-condition check runner for all plugins
 
-- configuration organizer in rust
-- run precondition check for all plugins
+### Known Unfixed
+- `dbus-broker.service` fails after `wpasupplicant` removal in `os-systemd` plugin (environment side-effect, no clean fix identified)
+- `INTERNET_AVAIL=0` for prenet plugins (`os-aide`, `os-auditd`) — internet check in `init.sh` runs after both prenet and postnet loops, so these plugins always install offline; requires either moving the check earlier or splitting the init loop
+- `aide` and `auditd` binaries not present until a successful offline deb install; auto-download added but requires internet reachable at install time
 
 </details>
 
+---
+
+## License
+
+Dual-licensed under [MIT](LICENSE-MIT) and [Apache 2.0](LICENSE-Apache-2.0). See [CREDITS.md](CREDITS.md) for third-party attributions.
