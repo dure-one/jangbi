@@ -12,10 +12,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
-- Add changelog automatically ([ebff468](https://github.com/dure-one/jangbi/commit/ebff4687f24741b27c98827748216922d38f5ef2) by nikescar).
+- Add changelog automatically ([9a21589](https://github.com/dure-one/jangbi/commit/9a215890c3f8cdd2d43cce2546cc0cf3875d02e6) by nikescar).
 
 ### Fixed
 
+- fix: apply SSHD_PORTS in iptables build and remove wpasupplicant from default install ([35e1a2b](https://github.com/dure-one/jangbi/commit/35e1a2beb15ddb208df5f387bc9e905e0f0cb600) by jangbi).
 - fix: resolve deb install failures and darkstat configgen crash ([ae0246a](https://github.com/dure-one/jangbi/commit/ae0246a2becdfd9c18c5ad89f5e353c923389576) by Woojae, Park).
 - fix: resolve output.log failures across 5 plugins ([2614a0e](https://github.com/dure-one/jangbi/commit/2614a0e5004c7c5d85add1d99a5121832745157c) by Woojae, Park).
 - fix. partial load on source jangbi_it. ([02fa81d](https://github.com/dure-one/jangbi/commit/02fa81d4fa37f31b6c23de7aec0bdedffafb7935) by Woojae, Park).
