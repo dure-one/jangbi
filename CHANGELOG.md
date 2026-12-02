@@ -12,10 +12,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
-- Add changelog automatically ([c8a7751](https://github.com/dure-one/jangbi/commit/c8a775188dd63b9e64e969939e759825b88b99c8) by nikescar).
+- Add changelog automatically ([c48757c](https://github.com/dure-one/jangbi/commit/c48757c2ada4d8f04aab334881662eae6b3179b2) by nikescar).
 
 ### Fixed
 
+- fix(net-ifupdown): fix boot-time IP config failure and add config validation ([0a9a763](https://github.com/dure-one/jangbi/commit/0a9a763c5ec3b4155c6685a6277b02cc8f40ef6c) by jangbi).
 - fix. setdate without root ([8c199cc](https://github.com/dure-one/jangbi/commit/8c199cc3eca2101a3645da05b940878dd5a96b36) by jangbi).
 - fix: set SSHD_PORTS default at source time so net-iptables build applies SSH rules ([8110837](https://github.com/dure-one/jangbi/commit/81108373d005e549f8ffa9c3e39dc3451c3f2b22) by jangbi).
 - fix: apply SSHD_PORTS in iptables build and remove wpasupplicant from default install ([35e1a2b](https://github.com/dure-one/jangbi/commit/35e1a2beb15ddb208df5f387bc9e905e0f0cb600) by jangbi).
