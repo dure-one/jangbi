@@ -616,7 +616,7 @@ _blank(){
 _time_sync(){
   # date -s "$(curl -s --head ${1} | grep ^Date: | sed 's/Date: //g')"
   log_debug "Syncing system time with 1.1. Taking time."
-  sudo date -us "$(curl -Is 1.1 | sed -n 's/^Date://p')"
+  date -us "$(curl -Is 1.1 | sed -n 's/^Date://p')"
 }
 
 _check_network(){
