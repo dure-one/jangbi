@@ -15,9 +15,14 @@ DIST_NAME="armbian_bookworm_aarch64"
 RUN_OS_CONF=1
 CONF_TIMEZONE="Asia/Seoul"
 ## if os system existing swap size is bigger than 1Gb, not replace existing one
-CONF_SWAPSIZE="1G"
+CONF_SWAPSIZE="8G"
+CONF_SWAPPATH="/media/mmcblk0p1"
 CONF_TIMESYNC="http" # ntp or http
 DNS_UPSTREAM="1.1.1.1"
+
+## GitHub API token for avoiding rate limits (optional)
+## Get token at: https://github.com/settings/tokens (no special scopes needed for public repos)
+GITHUB_TOKEN=""
 
 ## host specific configurations
 JB_DEPLOY_PATH="/opt/jangbi"
@@ -149,8 +154,20 @@ SURICATA_MODE="IDS"
 RUN_OS_REDIS=0
 REDIS_PORTS="LO:6379"
 RUN_OS_MINMON=1
-RUN_NET_HYSTERIA=1
-RUN_NET_V2RAY=1
+RUN_NET_HYSTERIA=0
+RUN_NET_V2RAY=0
 # RUN_NET_OMNIP=1 # omnip project removed
 OMNIP_PORTS="LO:53"
-RUN_NET_SHOES=1
+RUN_NET_SHOES=0
+RUN_NET_WACTWS=1
+RUN_NET_RANDOMMAC=0
+RANDOMMAC_AVOIDED_IPS=""
+RANDOMMAC_CHECK_INTERVAL=300
+
+# OmniEdge mesh VPN
+RUN_NET_OMNIEDGE=0
+OMNIEDGE_MODE="nucleus"
+OMNIEDGE_NETWORK_ID=""
+OMNIEDGE_PORT="51821"
+OMNIEDGE_SECRET="ChangeMeToStrongSecret123"
+OMNIEDGE_ENABLE_RELAY=0

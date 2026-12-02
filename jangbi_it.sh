@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Ensure system utilities in /sbin and /usr/sbin are available
+export PATH="/usr/local/sbin:/usr/sbin:/sbin:$PATH"
 # https://www.gnu.org/software/bash/manual/html_node/Bash-Variables.html
 # BASH_IT_LOG_LEVEL=6
 BASH_IT_LOG_PREFIX="core: main: "
@@ -14,7 +16,7 @@ source "${BASH_IT}/vendor/github.com/erichs/composure/composure.sh"
 # regenerate composure keywords
 _composure_keywords ()
 {
-  echo "about author example group param version deps runtype"
+  echo "about author example group param version deps runtype action_timeout check_timeout alarm_status_codes"
 }
 _bootstrap_composure() {
   _generate_metadata_functions
@@ -49,9 +51,30 @@ log_warning(){ _log_warning "$@" && log_and_tee "$@"; } # 4 - warning
 log_debug()  { _log_debug "$@" && log_and_tee "$@"; } # 5 - debug
 log_trace()  { [[ "${BASH_IT_LOG_LEVEL:-0}" -ge "${BASH_IT_LOG_LEVEL_INFO?}" ]] && printf '%b%s%b\n' "${echo_white:-}" "$@" "${echo_normal:-}" && log_and_tee "$@"; } # 7 - trace
 
+# Conditional logging for check operations - only logs on errors or status changes
+log_check() {
+    if [[ "${JANGBI_OPERATION_MODE}" == "check" ]]; then
+        [[ "${BASH_IT_LOG_LEVEL:-0}" -ge "${BASH_IT_LOG_LEVEL_ERROR?}" ]] && log_warning "$@"
+    else
+        log_debug "$@"
+    fi
+}
+
+# Success messages for checks - silent in check mode when everything is OK
+log_check_ok() {
+    if [[ "${JANGBI_OPERATION_MODE}" != "check" ]]; then
+        log_debug "$@"
+    fi
+}
+
 # libraries, but skip appearance (themes) for now
 source "${BASH_IT}/lib/command_duration.bash"
 source "${BASH_IT}/lib/helpers.bash"
+source "${BASH_IT}/lib/preexec.bash"
+source "${BASH_IT}/lib/utilities.bash"
+
+# Load base utilities plugin (core functions used by other plugins)
+source "${JANGBI_IT}/plugins/available/base.plugin.bash"
 
 function _help-plugins() {
 	_about 'summarize all functions defined by enabled jangbi-it plugins'
@@ -163,9 +186,6 @@ function jangbi-it() {
   # recover bash_it var
   [[ ${BASH_IT_} ]] && BASH_IT=${BASH_IT_}
 }
-
-source "${BASH_IT}/lib/preexec.bash"
-source "${BASH_IT}/lib/utilities.bash"
 
 # Override _bash-it-component-item-is-enabled to check JANGBI_IT enabled directory
 # This must come BEFORE plugin loading to ensure plugins are found correctly

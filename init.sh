@@ -1,7 +1,16 @@
 #!/usr/bin/env bash
 export PATH=$PATH:/sbin:/usr/sbin:/usr/local/sbin
+export HOME=${HOME:-/root} # ensure HOME is set when invoked from rc.local (systemd SetLoginEnvironment=no)
 cd $(dirname $0)
+
+# Lock file paths
+LOCKFILE="/tmp/jangbi_base_operation.lock"
+LOCKFILE_PID="/tmp/jangbi_base_operation.pid"
+
 source jangbi_it.sh
+
+# Save original command line for forensic logging
+INIT_CMDLINE="$0 $*"
 echo -e "${ORANGE}" # https://patorjk.com/software/taag/#p=display&f=3D-ASCII&t=JANGBI
 echo '    ___  ________  ________   ________  ________  ___     ';
 echo '   |\  \|\   __  \|\   ___  \|\   ____\|\   __  \|\  \    ';
@@ -29,6 +38,47 @@ usage() {
   printf "%s\\n" "  ${YELLOW}--doctor                        |-t${NORMAL}   doctor network issues"
   echo
 }
+
+_acquire_lock() {
+    local max_wait=0
+    local wait_interval=1
+    local waited=0
+
+    while [[ -f "${LOCKFILE}" ]]; do
+        if [[ -f "${LOCKFILE_PID}" ]]; then
+            local lock_pid=$(cat "${LOCKFILE_PID}")
+            if ! kill -0 "${lock_pid}" 2>/dev/null; then
+                log_warning "Removing stale lock from dead process ${lock_pid}"
+                rm -f "${LOCKFILE}" "${LOCKFILE_PID}"
+                break
+            fi
+        fi
+
+        if [[ -n "${CH_OPTION}" ]]; then
+            log_debug "Base operation in progress, skipping check (PID: $(cat ${LOCKFILE_PID} 2>/dev/null || echo 'unknown'))"
+            return 1
+        fi
+
+        if [[ ${waited} -ge ${max_wait} ]]; then
+            log_error "Another jangbi operation is in progress. Try again later."
+            return 1
+        fi
+
+        sleep ${wait_interval}
+        waited=$((waited + wait_interval))
+    done
+
+    touch "${LOCKFILE}"
+    echo $$ > "${LOCKFILE_PID}"
+    return 0
+}
+
+_release_lock() {
+    rm -f "${LOCKFILE}" "${LOCKFILE_PID}"
+}
+
+trap _release_lock EXIT INT TERM
+
 # setup log
 BASH_IT_LOG_LEVEL=5 # 0 - no log, 1 - fatal, 3 - error, 4 - warning, 5 - debug, 6 - info, 6 - all, 7 - trace, 
 BASH_IT_LOG_FILE="${BASH_IT_LOG_FILE:-${JANGBI_IT}/output.log}"
@@ -38,12 +88,8 @@ if _check_config_reload; then
     _distname_check || exit 1
 else
     log_fatal "JB_DEPLOY_PATH configure is not set. please make .config file."
-    return 1
+    exit 1
 fi
-
-# blocker - before firstrun
-[[ $(which ipcalc-ng|wc -l) -lt 1 ]] && \
-    log_info "ipcacl-ng command does not exist. please install it." && exit 1
 
 POSITIONAL_ARGS=()
 SYNC_AND_BREAK=0
@@ -100,6 +146,33 @@ while [[ $# -gt 0 ]]; do
 done
 
 set -- "${POSITIONAL_ARGS[@]}" # restore positional parameters
+
+# Detect operation mode and set log level accordingly
+if [[ -n "${IN_OPTION}" ]]; then
+    JANGBI_OPERATION_MODE="install"
+    BASH_IT_LOG_LEVEL=6
+elif [[ -n "${CH_OPTION}" ]]; then
+    JANGBI_OPERATION_MODE="check"
+    BASH_IT_LOG_LEVEL=4
+elif [[ -n "${RN_OPTION}" ]]; then
+    JANGBI_OPERATION_MODE="launch"
+    BASH_IT_LOG_LEVEL=5
+elif [[ -z "${IN_OPTION}" && -z "${CH_OPTION}" && -z "${RN_OPTION}" ]]; then
+    JANGBI_OPERATION_MODE="boot"
+    BASH_IT_LOG_LEVEL=6
+else
+    JANGBI_OPERATION_MODE="default"
+    BASH_IT_LOG_LEVEL=5
+fi
+export JANGBI_OPERATION_MODE
+
+IS_CHECK_ONLY=0
+[[ -n "${CH_OPTION}" ]] && IS_CHECK_ONLY=1
+
+# Acquire lock (skip for check operations)
+if [[ ${IS_CHECK_ONLY} -eq 0 ]]; then
+    _acquire_lock || exit 1
+fi
 
 # pkgs imgs preparations
 [[ ! -d ./pkgs ]] && mkdir -p ./pkgs
@@ -198,8 +271,44 @@ if [[ ${CH_OPTION} = "enabled" || ${RN_OPTION} = "enabled" || ${DN_OPTION} = "en
 fi
 
 # append deps array to orig array
-prenet+=("${prenetdeps[@]}") 
+prenet+=("${prenetdeps[@]}")
 postnet+=("${postnetdeps[@]}")
+
+# Batch APT pre-pass: collect packages from all plugins, install once (skip in check mode)
+if [[ ${IS_CHECK_ONLY} -eq 0 ]]; then
+    log_debug "Collecting packages from enabled plugins..."
+    _batch_pkgs=()
+    for _plugin in "${prenet[@]}" "${postnet[@]}"; do
+        _pkglist_fn="__${_plugin}_pkglist"
+        if declare -f "${_pkglist_fn}" > /dev/null 2>&1; then
+            _pkgs=$(${_pkglist_fn})
+            [[ -n "$_pkgs" ]] && _batch_pkgs+=($_pkgs)
+        fi
+    done
+    _missing_batch=()
+    for _pkg in $(printf '%s\n' "${_batch_pkgs[@]}" | sort -u); do
+        dpkg -l "$_pkg" 2>/dev/null | grep -q "^ii" || _missing_batch+=("$_pkg")
+    done
+    if [[ ${#_missing_batch[@]} -gt 0 ]]; then
+        log_info "Batch installing packages: ${_missing_batch[*]}"
+        if printf '%s\n' "${_missing_batch[@]}" | grep -q "^suricata$"; then
+            [[ $(find /etc/apt/sources.list.d | grep -c "extrepo_debian_official") -lt 1 ]] && \
+                extrepo enable debian_official
+            apt update -qy
+        fi
+        apt install -qy "${_missing_batch[@]}"
+        rm -rf /etc/apt/sources.list.d/extrepo_debian_official.sources
+        for _pkg in "${_missing_batch[@]}"; do
+            if ! dpkg -l "$_pkg" 2>/dev/null | grep -q "^ii"; then
+                log_error "Package failed to install: ${_pkg}"
+            fi
+        done
+        log_info "Batch install complete: ${#_missing_batch[@]} packages installed"
+    else
+        log_debug "All plugin packages already installed — skipping batch apt"
+    fi
+    unset _batch_pkgs _missing_batch _plugin _pkgs _pkg
+fi
 
 # add to rclocal
 if [[ ${ADDTO_RCLOCAL} -gt 0 ]]; then

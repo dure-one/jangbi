@@ -64,6 +64,8 @@ function os-systemd {
         __os-systemd_check "$2"
     elif [[ $# -eq 1 ]] && [[ "$1" = "run" ]]; then
         __os-systemd_run "$2"
+    elif [[ $# -eq 1 ]] && [[ "$1" = "pkglist" ]]; then
+        __os-systemd_pkglist
     else
         __os-systemd_help
     fi
@@ -107,11 +109,17 @@ function __os-systemd_install { # 0 - disable completely, 1 - full systemd, 2 - 
         ;;
     esac
 
-    log_debug "Reduce network timeout 5Min to 15Sec"
+    log_debug "Reduce network timeout 5Min to 60Sec"
     mkdir -p /etc/systemd/system/networking.service.d/
     echo "[Service]" > /etc/systemd/system/networking.service.d/override.conf
-    echo "TimeoutStartSec=15" >> /etc/systemd/system/networking.service.d/override.conf
-    systemctl daemon-reload
+    echo "TimeoutStartSec=60" >> /etc/systemd/system/networking.service.d/override.conf
+    if command -v systemctl &>/dev/null; then
+        systemctl daemon-reload
+    fi
+}
+
+function __os-systemd_pkglist {
+    echo "rsyslog netplan.io iproute2 wpasupplicant macchanger"
 }
 
 function __os-systemd_uninstall { 
@@ -192,7 +200,7 @@ function __os-systemd_check { # running_status: 0 running, 1 installed, running_
                 log_info "systemd-journald is not installed." && [[ $running_status -lt 5 ]] && running_status=5
             
             # check if disable completely. if systemd-journald is not running, force run install
-            [[ $(systemctl status systemd-journald 2>/dev/null|awk '{ print $2 }'|grep -c inactive) -gt 0 ]] && \
+            [[ $(systemctl status systemd-journald --no-block --no-pager 2>/dev/null|awk '{ print $2 }'|grep -c inactive) -gt 0 ]] && \
                 log_info "systemd-journald is not running." && running_status=5
             ;; 
         2)
@@ -203,11 +211,11 @@ function __os-systemd_check { # running_status: 0 running, 1 installed, running_
                 log_info "systemd-journald is not installed." && [[ $running_status -lt 5 ]] && running_status=5
             
             # check if not full systemd. if systemd-networkd is running, force run install
-            [[ $(systemctl status systemd-networkd 2>/dev/null|awk '{ print $2 }'|grep -c inactive) -lt 1 ]] && \
+            [[ $(systemctl status systemd-networkd --no-block --no-pager 2>/dev/null|awk '{ print $2 }'|grep -c inactive) -lt 1 ]] && \
                 log_info "systemd-networkd is running." && running_status=5
             
             # check if disable completely. if systemd-journald is not running, force run install
-            [[ $(systemctl status systemd-journald 2>/dev/null|awk '{ print $2 }'|grep -c inactive) -gt 0 ]] && \
+            [[ $(systemctl status systemd-journald --no-block --no-pager 2>/dev/null|awk '{ print $2 }'|grep -c inactive) -gt 0 ]] && \
                 log_info "systemd-journald is not running." && running_status=5
             ;;
         0)
@@ -216,11 +224,11 @@ function __os-systemd_check { # running_status: 0 running, 1 installed, running_
                 log_info "isc-dhcp-client is not installed." && [[ $running_status -lt 5 ]] && running_status=5
             
             # check if not full systemd. if systemd-networkd is running, force run install
-            [[ $(systemctl status systemd-networkd 2>/dev/null|awk '{ print $2 }'|grep -c inactive) -lt 1 ]] && \
+            [[ $(systemctl status systemd-networkd --no-block --no-pager 2>/dev/null|awk '{ print $2 }'|grep -c inactive) -lt 1 ]] && \
                 log_info "systemd-networkd is running." && running_status=5
 
             # check if not only journald. if systemd-networkd is running, force run install
-            [[ $(systemctl status systemd-journald 2>/dev/null|awk '{ print $2 }'|grep -c inactive) -lt 1 ]] && \
+            [[ $(systemctl status systemd-journald --no-block --no-pager 2>/dev/null|awk '{ print $2 }'|grep -c inactive) -lt 1 ]] && \
                 log_info "systemd-journald is running." && running_status=5
             ;;
     esac
