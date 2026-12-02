@@ -104,15 +104,17 @@ function __os-aide_install {
         [[ $(stat /var/lib/apt/lists -c "%X") -lt $(date -d "1 day ago" +%s) ]] && apt update -qy
         apt install -qy aide || log_error "${DMNNAME} online install failed."
     else
-        local filepat="./pkgs/aide*.deb"
-        local pkglist="./pkgs/aide.pkgs"
-        [[ $(find ${filepat}|wc -l) -lt 1 ]] && log_error "${DMNNAME} pkg file not found."
-        pkgslist_down=()
-        while read -r pkg; do
-            [[ $pkg ]] && pkgslist_down+=("./pkgs/${pkg}*.deb")
-        done < ${pkglist}
-        # shellcheck disable=SC2068
-        apt install -qy ${pkgslist_down[@]} || log_error "${DMNNAME} offline install failed."
+        local pkgslist_down=()
+        mapfile -t pkgslist_down < <(find ./pkgs -name "${PKGNAME}*.deb" 2>/dev/null)
+        if [[ ${#pkgslist_down[@]} -lt 1 ]]; then
+            __os-aide_download
+            mapfile -t pkgslist_down < <(find ./pkgs -name "${PKGNAME}*.deb" 2>/dev/null)
+        fi
+        if [[ ${#pkgslist_down[@]} -lt 1 ]]; then
+            log_error "${DMNNAME} pkg not found and download failed"
+            return 1
+        fi
+        apt install -qy "${pkgslist_down[@]}" || log_error "${DMNNAME} offline install failed."
     fi
 
     if ! __os-aide_configgen; then # if gen config is different do apply

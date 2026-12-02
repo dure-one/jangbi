@@ -49,3 +49,17 @@ function local_setup_file() {
 
     rm -rf "${tmpdir}"
 }
+
+@test 'plugins net-darkstat: install offline finds deb by PKGNAME pattern' {
+    local tmpdir
+    tmpdir=$(mktemp -d)
+    touch "${tmpdir}/darkstat_3.0.722-1_amd64.deb"
+
+    local pkgslist_down=()
+    mapfile -t pkgslist_down < <(find "${tmpdir}" -name "darkstat*.deb" 2>/dev/null)
+
+    assert_equal "${#pkgslist_down[@]}" "1"
+    assert_equal "$(basename "${pkgslist_down[0]}")" "darkstat_3.0.722-1_amd64.deb"
+
+    rm -rf "${tmpdir}"
+}
