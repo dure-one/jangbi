@@ -121,7 +121,7 @@ function __os-minmon_install {
 
 function __os-minmon_download {
     log_debug "Downloading ${DMNNAME}..."
-    _download_github_pkgs flo-at/minmon minmon-linux-*.tar.gz "${arch}" || log_error "${DMNNAME} download failed."
+    _download_github_pkgs flo-at/minmon minmon-linux-*.tar.gz || log_error "${DMNNAME} download failed."
     return 0
 }
 

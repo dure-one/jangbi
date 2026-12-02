@@ -194,6 +194,10 @@ function __os-auditd_run {
 complete -F _blank os-auditd
 
 function __os-auditd_generate_config {
+    if ! command -v auditctl &>/dev/null; then
+        log_error "auditctl not found; auditd may not be installed or PATH is wrong"
+        return 1
+    fi
     mkdir -p /tmp/auditd
     cp -rf ./configs/auditd/audit.rules  /tmp/auditd/audit.rules
     # auditctl -R /tmp/auditd/audit.rules

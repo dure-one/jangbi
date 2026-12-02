@@ -522,7 +522,7 @@ _download_github_pkgs(){ # _download_github_pkgs DNSCrypt/dnscrypt-proxy dnscryp
   # log_debug "List : ${possible_list}"
   IFS=$'\n' read -rd '' -a durls <<<"$possible_list"
 
-  if [[ ${#durls[@]} -gt 1 ]]; then
+  if [[ ${#durls[@]} -gt 0 ]]; then
     for((k=0;k<${#durls[@]};k++)){ # sysdig-0.40.1-x86_64.deb dnscrypt-proxy-linux_x86_64-2.1.12.tar.gz
       durl=$(_trim_string ${durls[k],,});
       if [[ ${durl} == *"${pkgfileprefix}"* && ${durl} == *"${pkgfilepostfix}" ]]; then
@@ -556,7 +556,7 @@ _download_github_pkgs(){ # _download_github_pkgs DNSCrypt/dnscrypt-proxy dnscryp
       fi
     }
   fi
-  log_error "No matching package found for ${pkgfileprefix} ${comparch} ${pkgfilepostfix} in ${possible_list}"
+  log_error "No matching package found for ${pkgfileprefix}*${pkgfilepostfix} (arch: ${arch1}/${arch2}) in ${possible_list}"
   return 1
 }
 

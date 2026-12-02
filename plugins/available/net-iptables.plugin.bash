@@ -133,6 +133,8 @@ function net-iptables {
         __net-iptables_build "$2"
     elif [[ $# -eq 1 ]] && [[ "$1" = "watch" ]]; then
         __net-iptables_watch "$2"
+    elif [[ $# -eq 1 ]] && [[ "$1" = "pkglist" ]]; then
+        __net-iptables_pkglist
     else
         __net-iptables_help
     fi
@@ -165,6 +167,10 @@ function __net-iptables_help {
     echo "   run                        do task at bootup"
     echo "   build                      rebuild iptables by configs"
     echo "   watch                      watch nftables"
+}
+
+function __net-iptables_pkglist {
+    echo "net-tools ipset"
 }
 
 function __net-iptables_install {
@@ -458,9 +464,9 @@ function __net-iptables_mangle_ext_both_gwmaconly {
     local funcname targetinf gwip gwmac
     funcname="meb_gwmaconly"
     
-    targetinf=$(route|grep default|awk '{print $8}') # net-tools
+    targetinf=$(ip route | grep default | awk '{print $5}')
     targetinf=$(_trim_string ${targetinf})
-    gwip=$(routel|grep default|awk '{print $2}') # net-tools
+    gwip=$(ip route | grep default | awk '{print $3}')
     gwip=$(_trim_string ${gwip})
     gwmac=$(cat /proc/net/arp|grep "${gwip}"|awk '{print $4}')
     gwmac=$(_trim_string ${gwmac})
@@ -482,7 +488,7 @@ function __net-iptables_mangle_all_both_arpallinfs {
     local funcname gwinf allinfx infs
     funcname="mab_arpallinfs"
 
-    gwinf=$(route|grep default|awk '{print $8}') # net-tools
+    gwinf=$(ip route | grep default | awk '{print $5}')
     gwinf=$(_trim_string ${gwinf})
     log_debug "check network interfaces for arptables"
 
@@ -552,7 +558,7 @@ function __net-iptables_mangle_all_both_dropspoofing {
     [[ ${#tarinf} -lt 1 ]] && log_error "${funcname}: tarinf is not set" && return 1
     [[ ${#tarnets} -lt 1 ]] && log_error "${funcname}: tarnets is not set" && return 1
 
-    IFS=$'\n' read -d "" -ra routing_allow_list <<< "$(routel|grep /|grep -v 127.0.0.0/8|cut -d" " -f1)" # split
+    IFS=$'\n' read -d "" -ra routing_allow_list <<< "$(ip route | awk '{print $1}' | grep / | grep -v 127.0.0.0/8)"
     routing_allow_list+=("127.0.0.1/29") # add localhost range 127.0.0.1-14 for anydnsdqy and dnsmasq
     IFS=$',' read -d "" -ra routing_block_list <<< "${tarnets}" # split
     for((j=0;j<${#routing_block_list[@]};j++)){

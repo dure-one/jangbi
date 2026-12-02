@@ -134,20 +134,17 @@ function __net-darkstat_install {
     chmod 755 /sbin/html-table-csv-converter
     rm -rf ${tmpdir} 1>/dev/null 2>&1
 
-    # cdn-lookup installation
-    local filepat="./pkgs/cdn-lookup-*-linux-musl.tar.gz"
-    local tmpdir="/tmp/cdn-lookup"
-    rm -rf ${tmpdir} 1>/dev/null 2>&1
-    mkdir -p ${tmpdir} 1>/dev/null 2>&1
-
-    [[ $(find ${filepat}|wc -l) -lt 1 ]] && __net-darkstat_download
-    tar -zxvf ${filepat} -C ${tmpdir} --strip-components=1 1>/dev/null 2>&1
-    if [[ ! -f /tmp/cdn-lookup/cdn-lookup ]]; then
+    # cdn-lookup installation (plain binary release, no archive)
+    local filepat="./pkgs/cdn-lookup-*-linux-musl"
+    [[ $(find ${filepat} 2>/dev/null|wc -l) -lt 1 ]] && __net-darkstat_download
+    local cdnbin
+    cdnbin=$(find ./pkgs -name "cdn-lookup-*-linux-musl" ! -name "*.tar.gz" 2>/dev/null | head -1)
+    if [[ -z "${cdnbin}" ]]; then
         log_error "cdn-lookup binary not found in package."
         return 1
     fi
-    cp ${tmpdir}/cdn-lookup /usr/sbin/cdn-lookup
-    chmod 755 /sbin/cdn-lookup
+    cp "${cdnbin}" /usr/sbin/cdn-lookup
+    chmod 755 /usr/sbin/cdn-lookup
 
     # generate config
     if ! __net-darkstat_configgen; then # if gen config is different do apply
@@ -178,7 +175,7 @@ function __net-darkstat_download {
     log_debug "Downloading ${DMNNAME}..."
     _download_apt_pkgs darkstat || log_error "${DMNNAME} download failed."
     _download_github_pkgs nikescar/html-table-csv-converter html-table-csv-converter-*-linux-musl.tar.gz || log_error "${DMNNAME} download failed."
-    _download_github_pkgs nikescar/cdn-lookup cdn-lookup-*-linux-musl.tar.gz || log_error "${DMNNAME} download failed."
+    _download_github_pkgs nikescar/cdn-lookup cdn-lookup-*-linux-musl || log_error "${DMNNAME} download failed."
     return 0
 }
 
@@ -283,9 +280,11 @@ function __net-darkstat_run {
     [[ -f /var/log/darkstat/darkstat_day.log ]] && \
         cat "/var/log/darkstat/darkstat_day.log" >> "/var/log/darkstat/darkstat_day_preserved.log"
 
+    if [[ ! -f /etc/darkstat/init.conf ]]; then
+        log_error "${DMNNAME} /etc/darkstat/init.conf missing; run configapply first"
+        return 1
+    fi
     # shellcheck disable=SC1091
-    source /etc/darkstat/init.conf && \
-        darkstat ${DS_STATIC_VARS} ${INTERFACE} ${PORT} ${BINDIP} ${LOCAL} 1>>/var/log/darkstat/run.log 2>&1 &
     source /etc/darkstat/init.conf && \
         darkstat ${DS_STATIC_VARS} ${INTERFACE} ${PORT} ${BINDIP} ${LOCAL} 1>>/var/log/darkstat/run.log 2>&1 &
     pidof darkstat && return 0 || \
