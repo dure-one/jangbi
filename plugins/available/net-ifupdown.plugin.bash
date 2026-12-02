@@ -110,8 +110,48 @@ function __net-ifupdown_help {
     echo "   run         Run tasks"
 }
 
+function __net-ifupdown_configvalidate {
+    [[ -n ${JB_IFUPDOWN} ]] && return 0
+
+    local valid=0
+    local oct='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])'
+
+    _validate_cidr() {
+        [[ $1 =~ ^(${oct}\.){3}${oct}/(3[0-2]|[12][0-9]|[0-9])$ ]] || return 1
+    }
+    _validate_ip() {
+        [[ $1 =~ ^(${oct}\.){3}${oct}$ ]] || return 1
+    }
+    _validate_inf() {
+        [[ -e /sys/class/net/$1 ]] || return 1
+    }
+
+    local inf_vars=(JB_WANINF JB_LANINF JB_WLANINF)
+    for i in {0..9}; do inf_vars+=("JB_LAN${i}INF"); done
+    for var in "${inf_vars[@]}"; do
+        [[ -z ${!var} ]] && continue
+        _validate_inf "${!var}" || { log_error "${var}='${!var}' interface does not exist."; valid=1; }
+    done
+
+    local cidr_vars=(JB_WAN JB_LAN JB_WLAN)
+    for i in {0..9}; do cidr_vars+=("JB_LAN${i}"); done
+    for var in "${cidr_vars[@]}"; do
+        [[ -z ${!var} || ${!var,,} == "dhcp" ]] && continue
+        _validate_cidr "${!var}" || { log_error "${var}='${!var}' is not a valid CIDR."; valid=1; }
+    done
+
+    local gw_vars=(JB_WANGW JB_LANGW JB_WLANGW)
+    for var in "${gw_vars[@]}"; do
+        [[ -z ${!var} ]] && continue
+        _validate_ip "${!var}" || { log_error "${var}='${!var}' is not a valid IP."; valid=1; }
+    done
+
+    return $valid
+}
+
 function __net-ifupdown_install {
     log_debug "Installing ${DMNNAME}..."
+    __net-ifupdown_configvalidate || return 1
     export DEBIAN_FRONTEND=noninteractive
     if [[ ${INTERNET_AVAIL} -gt 0 ]]; then
         [[ $(find /etc/apt/sources.list.d|grep -c "extrepo_debian_official") -lt 1 ]] && extrepo enable debian_official
@@ -201,13 +241,16 @@ function __net-ifupdown_check { # running_status: 0 running, 1 installed, runnin
         log_info "ifupdown is not installed." && [[ $running_status -lt 5 ]] && running_status=5
     # check if running
     log_debug "check networking is running"
-    [[ $(systemctl status networking 2>/dev/null|grep -c "active") -gt 0 ]] && \
-        log_info "networking(ifupdown) is running." && [[ $running_status -lt 1 ]] && running_status=1
+    if [[ $(systemctl status networking 2>/dev/null|grep -c "active") -gt 0 ]]; then
+        log_info "networking(ifupdown) is running."
+        running_status=0
+    fi
 
     return 0
 }
 
 function __net-ifupdown_run {
+    __net-ifupdown_configvalidate || return 1
     # Change MAC address before bringing network up
     if [[ -n "${JB_WANMAC}" ]] && [[ -n "${JB_WANINF}" ]]; then
         # Bring interface down first
@@ -309,7 +352,6 @@ EOT
     
     for inf in "${dure_infs[@]}"; do
         local operstate=$(cat /sys/class/net/${inf}/operstate 2>/dev/null || echo "down")
-        [[ ${operstate} == "down" ]] && continue
 
         case ${inf} in
             ${waninf})
@@ -333,7 +375,8 @@ EOT
                 done
                 ;;
             *)
-                # Default DHCP for unmatched interfaces
+                # Skip unmatched interfaces that are not up
+                [[ ${operstate} == "down" ]] && continue
                 tee -a /tmp/${PKGNAME}/interfaces > /dev/null <<EOT
 auto ${inf}
 iface ${inf} inet dhcp
