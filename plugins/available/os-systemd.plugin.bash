@@ -119,7 +119,7 @@ function __os-systemd_install { # 0 - disable completely, 1 - full systemd, 2 - 
 }
 
 function __os-systemd_pkglist {
-    echo "rsyslog netplan.io iproute2 wpasupplicant macchanger"
+    echo "rsyslog netplan.io iproute2 macchanger"
 }
 
 function __os-systemd_uninstall { 
@@ -141,20 +141,20 @@ function __os-systemd_uninstall {
     export DEBIAN_FRONTEND=noninteractive
     [[ $(find /etc/apt/sources.list.d|grep -c "extrepo_debian_official") -lt 1 ]] && extrepo enable debian_official
     [[ $(stat /var/lib/apt/lists -c "%X") -lt $(date -d "1 day ago" +%s) ]] && apt update -qy
-    apt install -qy rsyslog netplan.io iproute2 wpasupplicant macchanger
+    apt install -qy rsyslog netplan.io iproute2 macchanger
 }
 
 function __os-systemd_download {
     log_debug "Downloading ${DMNNAME}..."
     case "${RUN_OS_SYSTEMD}" in
         1)
-            _download_apt_pkgs "systemd rsyslog netplan.io iproute2 wpasupplicant macchanger"
+            _download_apt_pkgs "systemd rsyslog netplan.io iproute2 macchanger"
             ;;
         2)
-            _download_apt_pkgs "systemd isc-dhcp-client ifupdown iproute2 wpasupplicant macchanger"
+            _download_apt_pkgs "systemd isc-dhcp-client ifupdown iproute2 macchanger"
             ;;
         0)
-            _download_apt_pkgs "systemd isc-dhcp-client ifupdown iproute2 wpasupplicant macchanger"
+            _download_apt_pkgs "systemd isc-dhcp-client ifupdown iproute2 macchanger"
             ;;
     esac
     return 0
@@ -267,7 +267,7 @@ function __os-systemd_disable_completely { # 0 - disable completely(ifupdown), 1
     export DEBIAN_FRONTEND=noninteractive
     [[ $(find /etc/apt/sources.list.d|grep -c "extrepo_debian_official") -lt 1 ]] && extrepo enable debian_official
     [[ $(stat /var/lib/apt/lists -c "%X") -lt $(date -d "1 day ago" +%s) ]] && apt update -qy
-    apt install -qy isc-dhcp-client ifupdown iproute2 wpasupplicant macchanger
+    apt install -qy isc-dhcp-client ifupdown iproute2 macchanger
 
     # disable journald storage
     sed -i 's/#Storage=auto/Storage=none # JB/' /etc/systemd/journald.conf
@@ -310,7 +310,7 @@ function __os-systemd_only_journald { # 0 - disable completely, 1 - full systemd
     export DEBIAN_FRONTEND=noninteractive
     [[ $(find /etc/apt/sources.list.d|grep -c "extrepo_debian_official") -lt 1 ]] && extrepo enable debian_official
     [[ $(stat /var/lib/apt/lists -c "%X") -lt $(date -d "1 day ago" +%s) ]] && apt update -qy
-    apt install -qy isc-dhcp-client ifupdown iproute2 wpasupplicant macchanger
+    apt install -qy isc-dhcp-client ifupdown iproute2 macchanger
     systemctl enable networking.service
 }
 

@@ -324,6 +324,11 @@ function __net-iptables_build {
     # IPTABLES_ALLOWED_PORTS="80,443,8080" # service-specific rules
     log_debug "iptables_filter_all_both_servicerules"
     [[ ${#IPTABLES_ALLOWED_PORTS[@]} -gt 0 ]] && __net-iptables_filter_all_both_servicerules
+    # SSHD_PORTS="WAN:22,LAN:22" # open ssh ports via iptables when sshd is enabled
+    log_debug "iptables_nat_ext_both_allowedportinf sshd"
+    [[ ${RUN_NET_SSHD} -gt 0 && -n ${SSHD_PORTS} ]] && \
+        __net-iptables_nat_ext_both_allowedportinf "${SSHD_PORTS}" || \
+        log_debug "sshd ports skipped (RUN_NET_SSHD=${RUN_NET_SSHD})"
     # IPTABLES_NOISE_REDUCTION=1 # block netbios, smb without logging
     log_debug "iptables_filter_all_both_noisereduction"
     [[ ${IPTABLES_NOISE_REDUCTION} -gt 0 ]] && __net-iptables_filter_all_both_noisereduction
