@@ -29,6 +29,10 @@
 cite about-plugin
 about-plugin 'sshd install configurations.'
 
+# Set default at source time so cross-plugin callers (e.g. net-iptables build) see it
+# before net-sshd is ever invoked.
+SSHD_PORTS="${SSHD_PORTS:-"LO:22"}"
+
 function net-sshd {
     about 'sshd install configurations'
     group 'postnet'
@@ -213,8 +217,10 @@ function __net-sshd_check { # running_status: 0 running, 1 installed, running_st
 
 function __net-sshd_run {
     systemctl restart ssh
-    [[ ${RUN_NET_IPTABLES} -gt 0 ]] && \
-        __net-iptables_nat_ext_both_allowedportinf "${SSHD_PORTS}" || log_debug "failed to set iptables rules for ${SSHD_PORTS}."
+    if [[ ${RUN_NET_IPTABLES} -gt 0 ]]; then
+        __net-iptables_nat_ext_both_allowedportinf "${SSHD_PORTS}" || \
+            log_debug "failed to set iptables rules for ${SSHD_PORTS}."
+    fi
     pidof sshd && return 0 || \
         log_error "sshd failed to run." && return 0
 }
