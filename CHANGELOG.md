@@ -12,10 +12,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
-- Add changelog automatically ([9a21589](https://github.com/dure-one/jangbi/commit/9a215890c3f8cdd2d43cce2546cc0cf3875d02e6) by nikescar).
+- Add changelog automatically ([c8a7751](https://github.com/dure-one/jangbi/commit/c8a775188dd63b9e64e969939e759825b88b99c8) by nikescar).
 
 ### Fixed
 
+- fix. setdate without root ([8c199cc](https://github.com/dure-one/jangbi/commit/8c199cc3eca2101a3645da05b940878dd5a96b36) by jangbi).
+- fix: set SSHD_PORTS default at source time so net-iptables build applies SSH rules ([8110837](https://github.com/dure-one/jangbi/commit/81108373d005e549f8ffa9c3e39dc3451c3f2b22) by jangbi).
 - fix: apply SSHD_PORTS in iptables build and remove wpasupplicant from default install ([35e1a2b](https://github.com/dure-one/jangbi/commit/35e1a2beb15ddb208df5f387bc9e905e0f0cb600) by jangbi).
 - fix: resolve deb install failures and darkstat configgen crash ([ae0246a](https://github.com/dure-one/jangbi/commit/ae0246a2becdfd9c18c5ad89f5e353c923389576) by Woojae, Park).
 - fix: resolve output.log failures across 5 plugins ([2614a0e](https://github.com/dure-one/jangbi/commit/2614a0e5004c7c5d85add1d99a5121832745157c) by Woojae, Park).
