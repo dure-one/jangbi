@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
-- Add changelog automatically ([7e8f9ae](https://github.com/dure-one/jangbi/commit/7e8f9ae40d8908ee8a4a565b9d976cfa0da9c91a) by nikescar).
+- Add changelog automatically ([b8da348](https://github.com/dure-one/jangbi/commit/b8da348938ab9ef0c8d627d537de8bf2f5e625a1) by nikescar).
 
 ### Fixed
 
